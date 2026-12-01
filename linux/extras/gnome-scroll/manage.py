@@ -122,13 +122,14 @@ def select_release(current, release, temp):
         link.replace(current)
 
 
-def manage(feature, action):
+def manage(feature, action, overview_direction=None):
     if os.getuid() == 0:
         raise ValueError("Run this as your desktop user, without sudo.")
     parent = Path.home() / ".local/share/diamond-cursor"
     bundle = DRAG if feature == "drag" else SCROLL
     root = parent / bundle.source.name
     backup = root / "tap-and-drag.before"
+    overview_up = root / "swipe-up-for-overview"
     config = Path(os.getenv("XDG_CONFIG_HOME") or Path.home() / ".config")
     units = config / "systemd/user" / f"{UNIT}.d"
     link = units / bundle.dropin(feature)
@@ -164,6 +165,8 @@ def manage(feature, action):
                 link.symlink_to(target)
                 subprocess.run(["systemctl", "--user", "daemon-reload"], check=False)
                 raise
+            if feature == "drag":
+                overview_up.unlink(missing_ok=True)
             if not any((units / bundle.dropin(name)).is_symlink() for name in bundle.features):
                 current.unlink(missing_ok=True)
                 if previous:
@@ -201,6 +204,10 @@ def manage(feature, action):
                 subprocess.run(["systemctl", "--user", "daemon-reload"], check=True)
                 if bundle == DRAG and before != "false":
                     set_tap_drag("false")
+                if overview_direction == "up":
+                    overview_up.touch()
+                elif overview_direction == "system":
+                    overview_up.unlink(missing_ok=True)
             except BaseException:
                 if not was_enabled:
                     link.unlink(missing_ok=True)
@@ -223,10 +230,14 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("feature", choices=(*SCROLL.features, *DRAG.features))
     parser.add_argument("action", choices=("install", "uninstall"))
+    parser.add_argument("--overview-direction", choices=("up", "system"),
+                        help="four-finger swipe direction for Overview (three-finger drag install only)")
     args = parser.parse_args()
+    if args.overview_direction and (args.feature, args.action) != ("drag", "install"):
+        parser.error("--overview-direction applies only to three-finger-drag.sh install")
     os.umask(0o077)
     try:
-        manage(args.feature, args.action)
+        manage(args.feature, args.action, args.overview_direction)
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         sys.exit(str(error))
     print(f"GNOME {args.feature} {args.action} complete. Log out and back in to apply it.")

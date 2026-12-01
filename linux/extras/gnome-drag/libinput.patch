@@ -20,3 +20,30 @@
 +	if (tp_gesture_are_gestures_enabled(tp) && tp->num_slots >= 3)
 +		return LIBINPUT_CONFIG_3FG_DRAG_ENABLED_3FG;
 +
+--- a/src/libinput-private.h
++++ b/src/libinput-private.h
+@@ -191,2 +191,3 @@
+-struct libinput {
+-	int epoll_fd;
++struct libinput {
++	bool swipe_up_for_overview;
++	int epoll_fd;
+--- a/src/libinput.c
++++ b/src/libinput.c
+@@ -1875,1 +1875,3 @@ libinput_init
+-	libinput->events_len = 4;
++	libinput->swipe_up_for_overview =
++		streq(getenv("DIAMOND_CURSOR_SWIPE_UP_FOR_OVERVIEW"), "1");
++	libinput->events_len = 4;
+@@ -3110,1 +3112,10 @@ gesture_notify
+-	post_device_event(device, time, type, &gesture_event->base);
++	/* GNOME reverses swipe direction when natural scrolling is on. With
++	 * traditional scrolling, reverse only the vertical four-finger delta. */
++	if (type == LIBINPUT_EVENT_GESTURE_SWIPE_UPDATE && finger_count == 4 &&
++	    libinput_device_get_context(device)->swipe_up_for_overview &&
++	    !libinput_device_config_scroll_get_natural_scroll_enabled(device)) {
++		gesture_event->delta.y = -gesture_event->delta.y;
++		gesture_event->delta_unaccel.y = -gesture_event->delta_unaccel.y;
++	}
++
++	post_device_event(device, time, type, &gesture_event->base);

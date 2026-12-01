@@ -328,8 +328,32 @@ class ThreeFingerDragTest(InstallerSandbox):
             "--ro-bind", self.bin / "build", "/tmp/config repo/linux/extras/gnome-drag/build.sh",
         ])
 
-    def drag(self, action, **kwargs):
-        return self.run_script("extras/three-finger-drag", action, uid=1000, **kwargs)
+    def drag(self, action, *options, **kwargs):
+        return self.run_script("extras/three-finger-drag", action, *options, uid=1000, **kwargs)
+
+    def test_overview_direction_survives_reinstall_and_can_be_reset(self):
+        def check_login_direction(expected):
+            self.run_sandbox(["/tmp/state/home/.local/share/diamond-cursor/gnome-drag/current/prepare",
+                              "/tmp/state/login.env"], uid=1000)
+            self.assertIn(f"DIAMOND_CURSOR_SWIPE_UP_FOR_OVERVIEW={expected}",
+                          (self.root / "login.env").read_text().splitlines())
+
+        self.drag("install")
+        check_login_direction(0)
+        release = (self.bundle / "current").readlink()
+        self.drag("install", "--overview-direction", "up")
+        self.drag("install")
+        check_login_direction(1)
+        (self.root / "fail-reload").touch()
+        self.drag("install", "--overview-direction", "system", success=False)
+        check_login_direction(1)
+        (self.root / "fail-reload").unlink()
+        self.drag("install", "--overview-direction", "system")
+        check_login_direction(0)
+        self.assertEqual((self.bundle / "current").readlink(), release)
+        self.drag("install", "--overview-direction", "up")
+        self.drag("uninstall")
+        self.assertFalse(self.bundle.exists())
 
     def test_roundtrip_and_repeat_preserve_default_and_explicit_settings(self):
         for before in (None, "true\n", "false\n"):

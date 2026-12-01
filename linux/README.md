@@ -128,7 +128,15 @@ Run this as your desktop user in an **Ubuntu 26.10 amd64 GNOME Wayland session**
 ./extras/three-finger-drag.sh install
 ```
 
-The installer uses Python 3, dconf-cli, Bubblewrap, APT and curl to build a private copy of Ubuntu’s libinput for GNOME Shell. It enables native three-finger dragging on supported touchpads and sends pointer motion with the primary button held, including when the fingers move quickly. GNOME receives ordinary four-finger swipes. The palm filter and both scroll extras can be used alongside it. If a tracked Ubuntu binary changes, the next login uses the system library. [Gesture patch](extras/gnome-drag/libinput.patch)
+**Swipe up for Overview.** To show your windows with four fingers up and return to the desktop with four fingers down, install with the option below. It works with either GNOME scroll direction. Two fingers still scroll pages in your chosen direction, and four fingers left or right still switch workspaces.
+
+```sh
+./extras/three-finger-drag.sh install --overview-direction up
+```
+
+A fresh install uses GNOME’s usual swipe direction. Running the installer again preserves your choice. To switch back while keeping three-finger drag, run `./extras/three-finger-drag.sh install --overview-direction system`. Log out and back in after either change.
+
+The installer uses Python 3, dconf-cli, Bubblewrap, APT and curl to build a private copy of Ubuntu’s libinput for GNOME Shell. The optional direction setting adjusts the vertical motion of four-finger swipes before GNOME receives them, so it also applies to any four-finger swipe passed through to an app. The palm filter and both scroll extras can be used alongside it. If a tracked Ubuntu binary changes, the next login uses the system library. [Gesture patch](extras/gnome-drag/libinput.patch)
 
 To remove the extra, run the command below and sign out and back in. Uninstall restores the previous tap-and-drag preference if it is still set to the installed value.
 

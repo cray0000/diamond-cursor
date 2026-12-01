@@ -20,4 +20,6 @@ value = (library + " " + previous).strip().replace("\\", "\\\\").replace('"', '\
 output = Path(sys.argv[1])
 with tempfile.NamedTemporaryFile(mode="w", dir=output.parent, delete=False) as temp:
     temp.write(f'LD_PRELOAD="{value}"\n')
+    overview_up = (release.parent / "swipe-up-for-overview").is_file()
+    temp.write(f'DIAMOND_CURSOR_SWIPE_UP_FOR_OVERVIEW={int(overview_up)}\n')
 os.replace(temp.name, output)
