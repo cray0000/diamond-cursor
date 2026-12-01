@@ -94,15 +94,21 @@ To restore your previous delay, run the command below. If you chose a different 
 ./extras/typing-delay.sh uninstall
 ```
 
-### 30 mm palm filter on both touchpad edges
+### Palm filter on both touchpad edges
 
-This extra uses unpalm to ignore touches and light taps that **start** in the outer 30 mm on either side of your built-in touchpad. A swipe that starts in the middle continues tracking into both edges. A physical click can still register. On a 125 mm pad, the two strips leave 65 mm in the middle for starting swipes and taps. [How unpalm works](https://github.com/rpodgorny/unpalm/blob/v0.2.2/README.md#how-it-works)
+By default, unpalm ignores touches and light taps that **start within 20 mm of the left or right edge** of your built-in touchpad. A swipe that starts in the middle continues tracking into both edges. A physical click can still register. On a 125 mm pad, the two strips leave 85 mm in the middle for starting swipes and taps. [How unpalm works](https://github.com/rpodgorny/unpalm/blob/v0.2.2/README.md#how-it-works)
 
 ```sh
 ./extras/palm-filter.sh install
 ```
 
-The installer asks for sudo, reads the pad’s width from udev, and converts 30 mm into the percentage unpalm expects. It requires systemd, udev, kernel uinput support, and a touchpad with a stable `/dev/input/by-path/` link and a reported width greater than 60 mm. If automatic selection is ambiguous, run `./extras/palm-filter.sh install /dev/input/eventN` with the built-in pad’s event node. The installer remembers its stable path for future boots.
+To change both margins, pass the desired width in millimetres. Rerunning the installer updates the active filter and the next boot. Running it without a width selects 20 mm per side again.
+
+```sh
+./extras/palm-filter.sh install --margin-mm 15
+```
+
+The installer asks for sudo, reads the touchpad width from udev, and converts millimetres to the percentage unpalm expects. The two margins together must leave some space in the middle. It requires systemd, udev, kernel uinput support, and a touchpad with a stable `/dev/input/by-path/` link. If automatic selection is ambiguous, run `./extras/palm-filter.sh install /dev/input/eventN` with the built-in pad’s event node. The installer remembers its stable path for future boots.
 
 The script reuses an installed `unpalm` executable. On x86-64, it can also download the pinned v0.2.2 release with `curl` and verify its SHA-256 checksum. On other architectures, install unpalm with your package manager or from source first. If you already run a separate unpalm filter, you can keep using it. [Upstream installation instructions](https://github.com/rpodgorny/unpalm/blob/v0.2.2/README.md#installation)
 
@@ -110,6 +116,24 @@ The filter starts immediately and whenever the touchpad appears after boot. Chec
 
 ```sh
 ./extras/palm-filter.sh uninstall
+```
+
+### Three-finger drag
+
+Rest three fingers on the touchpad and move them together to drag a window, a file, or a text selection. A fast start also drags. Use four fingers for GNOME’s Overview and workspace swipes. This extra turns off one-finger tap-and-drag and preserves your tap-to-click preference. [libinput gesture behavior](https://wayland.freedesktop.org/libinput/doc/1.31.0/drag-3fg.html)
+
+Run this as your desktop user in an **Ubuntu 26.10 amd64 GNOME Wayland session** with Ubuntu’s `libinput10` package version `1.31.3-1ubuntu1` and a touchpad that reports at least three independent contacts. Then **log out and back in**. Test by moving a file in Files and by dragging quickly across text to select it.
+
+```sh
+./extras/three-finger-drag.sh install
+```
+
+The installer uses Python 3, dconf-cli, Bubblewrap, APT and curl to build a private copy of Ubuntu’s libinput for GNOME Shell. It enables native three-finger dragging on supported touchpads and sends pointer motion with the primary button held, including when the fingers move quickly. GNOME receives ordinary four-finger swipes. The palm filter and both scroll extras can be used alongside it. If a tracked Ubuntu binary changes, the next login uses the system library. [Gesture patch](extras/gnome-drag/libinput.patch)
+
+To remove the extra, run the command below and sign out and back in. Uninstall restores the previous tap-and-drag preference if it is still set to the installed value.
+
+```sh
+./extras/three-finger-drag.sh uninstall
 ```
 
 ### Touchpad flick and stop

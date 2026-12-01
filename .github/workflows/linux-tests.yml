@@ -36,3 +36,21 @@ jobs:
 
       - name: Test diamond cursor bindings
         run: python3 linux/test/bindings.py .ci/keyd
+
+  three-finger-drag:
+    runs-on: ubuntu-latest
+    container: ubuntu:26.10
+    steps:
+      - name: Check out Diamond Cursor
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install touchpad build and replay dependencies
+        run: |
+          apt-get update -qq
+          apt-get install -y --no-install-recommends ca-certificates curl build-essential meson ninja-build pkgconf patch libinput10 libudev-dev libevdev-dev libmtdev-dev libwacom-dev umockdev
+      - name: Build and replay three-finger drags, four-finger swipes and scrolling
+        run: |
+          mkdir /tmp/drag-build
+          linux/extras/gnome-drag/build.sh /tmp/drag-build
+          python3 linux/test/three_finger_drag.py /tmp/drag-build/lib/libinput.so.10

@@ -1,0 +1,22 @@
+--- a/src/evdev-mt-touchpad-gestures.c
++++ b/src/evdev-mt-touchpad-gestures.c
+@@ -1909,2 +1909,9 @@
+-tp_gesture_handle_state_3fg_drag_or_swipe_start(struct tp_dispatch *tp, usec_t time)
+-{
++tp_gesture_handle_state_3fg_drag_or_swipe_start(struct tp_dispatch *tp, usec_t time)
++{
++	/* Reserve three fingers for the native button/motion sequence. A swipe
++	 * begin here would give the compositor a chance to switch workspaces. */
++	if (tp->gesture.finger_count == 3 && tp->drag_3fg.nfingers == 3) {
++		tp_gesture_handle_state_3fg_drag_start(tp, time);
++		return;
++	}
++
+@@ -2348,2 +2355,5 @@
+-tp_3fg_drag_default(struct tp_dispatch *tp)
+-{
++tp_3fg_drag_default(struct tp_dispatch *tp)
++{
++	if (tp_gesture_are_gestures_enabled(tp) && tp->num_slots >= 3)
++		return LIBINPUT_CONFIG_3FG_DRAG_ENABLED_3FG;
++

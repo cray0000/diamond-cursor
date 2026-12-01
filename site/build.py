@@ -28,6 +28,9 @@ def slug(title):
 
 
 def anchor(platform, section):
+    # Retain the published palm-filter page URL and its older bookmarks.
+    if (platform, section) == ("linux", "palm-filter-on-both-touchpad-edges"):
+        section = "30-mm-palm-filter-on-both-touchpad-edges"
     return "-".join(filter(None, (platform, section))) or "top"
 
 
@@ -263,6 +266,7 @@ def touchpad_guides(extras, requirements, needs_requirements):
     descriptions = {
         "linux-300-ms-delay-after-typing": "Resume using the touchpad sooner after typing.",
         "linux-30-mm-palm-filter-on-both-touchpad-edges": "Ignore touches that start along the side edges.",
+        "linux-three-finger-drag": "Drag windows, files, and selections with three fingers.",
         "linux-touchpad-flick-and-stop": "Stop coasting when you lift your fingers after pausing.",
         "linux-touchpad-scroll-speed": "Slow down two-finger scrolling while keeping mouse-wheel speed.",
     }

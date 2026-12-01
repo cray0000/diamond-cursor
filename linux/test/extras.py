@@ -85,6 +85,8 @@ class PalmFilterTest(InstallerSandbox):
                 is-active) test "$3" = diamond-cursor-palm-filter.service && test -f /tmp/state/active ;;
                 is-enabled) test "$3" = diamond-cursor-palm-filter.service && test -f /tmp/state/enabled ;;
                 enable) touch /tmp/state/enabled ;;
+                restart)
+                    if test -f /tmp/state/fail-restart; then rm /tmp/state/fail-restart; exit 1; fi ;;
                 start)
                     test ! -f /tmp/state/fail-start
                     mkdir -p /sys/devices/virtual/input/input99
@@ -106,7 +108,7 @@ class PalmFilterTest(InstallerSandbox):
 
     def test_devices_margins_startup_and_removal(self):
         self.pad("event8", "100").write_text("ID_INPUT_TOUCHPAD=1\nDEVPATH=/devices/virtual/input/input8/event8\n")
-        for width, percent in (("125", "24"), ("100", "30"), ("115", "26.086957")):
+        for width, percent in (("125", "16"), ("100", "20"), ("115", "17.391304")):
             with self.subTest(width=width):
                 self.properties.write_text(f"ID_INPUT_TOUCHPAD=1\nID_BUS=i2c\nID_INPUT_WIDTH_MM={width}\n")
                 self.palm("install")
@@ -127,6 +129,23 @@ class PalmFilterTest(InstallerSandbox):
                 self.assertFalse((self.root / "enabled").exists())
                 self.assertTrue((self.bin / "unpalm").exists())
 
+    def test_change_live_margin_and_restore_previous_unit_on_failure(self):
+        self.palm("install", "--margin-mm", "30", "/dev/input/event5")
+        unit = self.bundle / self.unit
+        self.assertIn("--margin-left 24.000000", unit.read_text())
+        self.palm("install")
+        self.assertIn("restart " + self.unit, self.log.read_text())
+        self.assertIn("--margin-left 16.000000 --margin-right 16.000000", unit.read_text())
+        self.palm("install", "--margin-mm", "62.5", success=False)
+        self.palm("install", "--margin-mm", "-1", success=False)
+        previous = unit.read_bytes()
+        (self.root / "fail-restart").touch()
+        self.palm("install", "--margin-mm", "10.5", success=False)
+        self.assertEqual(unit.read_bytes(), previous)
+        self.palm("install", "--margin-mm", "10.5")
+        self.assertIn("--margin-left 8.400000", unit.read_text())
+        self.palm("uninstall")
+
     def test_select_one_of_multiple_pads(self):
         self.pad("event6", "100")
         self.palm("install", success=False)
@@ -134,7 +153,7 @@ class PalmFilterTest(InstallerSandbox):
         self.assertIn("event6", (self.bundle / "device").read_text())
 
     def test_unsupported_or_ambiguous_geometry(self):
-        for width in ("", "60", "bogus"):
+        for width in ("", "40", "bogus"):
             self.properties.write_text(f"ID_INPUT_TOUCHPAD=1\nID_BUS=i2c\nID_INPUT_WIDTH_MM={width}\n")
             self.assertIn("width", self.palm("install", success=False).stderr)
         self.assertFalse(self.bundle.exists())
@@ -276,6 +295,81 @@ class ScrollExtrasTest(InstallerSandbox):
         self.assertIn("51.0-1ubuntu3", self.extra("flick", "install", success=False).stderr)
         self.extra("speed", "uninstall")
         self.assertFalse(self.bundle.exists())
+
+
+class ThreeFingerDragTest(InstallerSandbox):
+    def setUp(self):
+        super().setUp()
+        home = self.root / "home"
+        home.mkdir()
+        self.bundle = home / ".local/share/diamond-cursor/gnome-drag"
+        self.conf = home / ".config/systemd/user/org.gnome.Shell@ubuntu.service.d/65-diamond-cursor-three-finger-drag.conf"
+        self.setting = self.root / "tap-and-drag"
+        (self.etc / "os-release").write_text("ID=ubuntu\nVERSION_ID=26.10\n")
+        self.stub("dpkg-query", "echo '1.31.3-1ubuntu1 amd64'")
+        self.stub("systemctl", 'test "$2" != daemon-reload || test ! -f /tmp/state/fail-reload')
+        self.stub("dconf", 'cat /tmp/state/tap-and-drag 2>/dev/null || true')
+        self.stub("gsettings", """
+            test "$2 $3" = "org.gnome.desktop.peripherals.touchpad tap-and-drag"
+            case "$1" in
+                writable) echo true ;;
+                set) test ! -f /tmp/state/fail-set && echo "$4" > /tmp/state/tap-and-drag ;;
+                reset) rm -f /tmp/state/tap-and-drag ;;
+            esac
+        """)
+        self.stub("build", """
+            mkdir "$1/lib"
+            echo library > "$1/lib/libinput.so.10"
+            sha256sum /etc/os-release > "$1/ubuntu.sha256"
+        """)
+        self.mounts.extend([
+            "--setenv", "HOME", "/tmp/state/home", "--setenv", "XDG_CONFIG_HOME", "/tmp/state/home/.config",
+            "--setenv", "XDG_SESSION_TYPE", "wayland", "--setenv", "GSETTINGS_BACKEND", "dconf",
+            "--ro-bind", self.bin / "build", "/tmp/config repo/linux/extras/gnome-drag/build.sh",
+        ])
+
+    def drag(self, action, **kwargs):
+        return self.run_script("extras/three-finger-drag", action, uid=1000, **kwargs)
+
+    def test_roundtrip_and_repeat_preserve_default_and_explicit_settings(self):
+        for before in (None, "true\n", "false\n"):
+            with self.subTest(before=before):
+                if before is not None:
+                    self.setting.write_text(before)
+                self.drag("install")
+                self.drag("install")
+                self.assertTrue(self.conf.is_symlink())
+                self.assertEqual(self.setting.read_text(), "false\n")
+                self.drag("uninstall")
+                self.drag("uninstall")
+                self.assertEqual(self.setting.read_text() if self.setting.exists() else None, before)
+                self.assertFalse(self.conf.is_symlink())
+                self.assertFalse(self.bundle.exists())
+
+    def test_changes_after_install_and_upgrade_fallback(self):
+        self.drag("install")
+        command = ["/tmp/state/home/.local/share/diamond-cursor/gnome-drag/current/prepare", "/tmp/state/login.env"]
+        self.run_sandbox(command, uid=1000)
+        self.assertIn("lib/libinput.so.10", (self.root / "login.env").read_text())
+        (self.root / "login.env").unlink()
+        (self.etc / "os-release").write_text("ID=ubuntu\nVERSION_ID=99\n")
+        self.run_sandbox(command, uid=1000, success=False)
+        self.assertFalse((self.root / "login.env").exists())
+        self.setting.write_text("true\n")
+        self.drag("uninstall")
+        self.assertEqual(self.setting.read_text(), "true\n")
+
+    def test_failed_install_can_retry(self):
+        for failure in ("fail-reload", "fail-set"):
+            with self.subTest(failure=failure):
+                (self.root / failure).touch()
+                self.drag("install", success=False)
+                self.assertFalse(self.setting.exists())
+                self.assertFalse(self.conf.is_symlink())
+                (self.root / failure).unlink()
+        self.drag("install")
+        self.assertTrue(self.conf.is_symlink())
+        self.drag("uninstall")
 
 
 if __name__ == "__main__":

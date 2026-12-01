@@ -1,0 +1,4 @@
+[Service]
+EnvironmentFile=-%t/diamond-cursor-drag.env
+ExecStartPre=-/usr/bin/rm -f %t/diamond-cursor-drag.env
+ExecStartPre=-%h/.local/share/diamond-cursor/gnome-drag/current/prepare %t/diamond-cursor-drag.env

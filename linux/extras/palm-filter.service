@@ -1,5 +1,5 @@
 [Unit]
-Description=Ignore touches starting within 30 mm of either touchpad edge
+Description=Ignore touches starting within @MM@ mm of either touchpad edge
 BindsTo=dev-input-diamondpalm.device
 Wants=modprobe@uinput.service
 After=dev-input-diamondpalm.device modprobe@uinput.service

@@ -1,0 +1,23 @@
+#!/usr/bin/python3
+"""Load the matching private libinput at Ubuntu GNOME Shell startup."""
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+release = Path(__file__).resolve().parent
+for manifest in ("files.sha256", "ubuntu.sha256"):
+    if subprocess.run(["sha256sum", "--status", "--check", manifest], cwd=release).returncode:
+        sys.exit("Skipping three-finger drag because the installed components changed.")
+
+# A separate loader variable keeps this independent of the Clutter scroll extras.
+library = str(release / "lib/libinput.so.10")
+if any(ch.isspace() or ch == ":" for ch in library):
+    sys.exit("The dynamic loader cannot represent this home directory in LD_PRELOAD.")
+previous = os.environ.get("LD_PRELOAD", "")
+value = (library + " " + previous).strip().replace("\\", "\\\\").replace('"', '\\"')
+output = Path(sys.argv[1])
+with tempfile.NamedTemporaryFile(mode="w", dir=output.parent, delete=False) as temp:
+    temp.write(f'LD_PRELOAD="{value}"\n')
+os.replace(temp.name, output)

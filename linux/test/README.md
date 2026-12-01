@@ -14,6 +14,12 @@ python3 test/installer.py
 python3 -B test/extras.py
 ```
 
+**Three-finger drag replay** uses `umockdev` and a five-contact virtual touchpad. The Linux CI job builds the private library on Ubuntu 26.10 and checks native button press, motion and release for slow and fast three-finger starts, four-finger swipes, and two-finger scrolling. To test an installed extra locally, use this command.
+
+```sh
+python3 test/three_finger_drag.py ~/.local/share/diamond-cursor/gnome-drag/current/lib/libinput.so.10
+```
+
 **Binding tests** need Python 3, a C compiler with Linux development headers (`build-essential` on Ubuntu), and the keyd v2.5.0 source. The suite compiles keyd’s remapping engine in a temporary directory and sends it synthetic key presses. It checks each binding, both Shift keys, modifier order, key release, and ordinary shortcuts.
 
 ```sh
